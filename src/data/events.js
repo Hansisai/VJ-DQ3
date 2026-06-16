@@ -22,6 +22,37 @@
  *    externalDownloads?: {
  *     [key: string]: string; // download file pointer
  *    }
+ *    event_tags?: string[];
+ *    speakers?: Array<{
+ *      name: string;
+ *      role?: string;
+ *      organization?: string;
+ *      image?: string;
+ *      social?: { linkedin?: string; twitter?: string; github?: string };
+ *    }>;
+ *    highlights?: Array<{ title: string; description?: string; icon?: string }>;
+ *    timeline?: Array<{
+ *      day?: string;
+ *      date?: string;
+ *      title?: string;
+ *      description?: string;
+ *      items?: Array<{ time?: string; title: string; description?: string }>;
+ *    }>;
+ *    outcomes?: Array<{ title: string; description?: string; icon?: string }>;
+ *    winnerRankings?: Array<{
+ *      position: number;
+ *      title?: string;
+ *      name?: string;
+ *      members?: string;
+ *      team?: string;
+ *    }>;
+ *    stats?: Array<{ label: string; value: number | string; icon?: string; isText?: boolean }>;
+ *    participantCount?: number;
+ *    registrationStatus?: 'open' | 'closed' | 'upcoming';
+ *    eventType?: string;
+ *    coverImage?: string;
+ *    sessionQuery?: boolean;
+ *    sessionSubmissions?: boolean;
  * }
  */
 

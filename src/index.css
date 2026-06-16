@@ -383,3 +383,15 @@ body::-webkit-scrollbar {
 .scrollbar-hidden {
   scrollbar-width: none;
 }
+
+/* Event details page */
+.event-page {
+  font-family: "Inter", sans-serif;
+}
+
+.event-page h1,
+.event-page h2,
+.event-page h3,
+.event-page h4 {
+  font-family: "Poppins", sans-serif;
+}

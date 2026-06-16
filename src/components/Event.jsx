@@ -1,47 +1,93 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Download } from "lucide-react";
-import { Swiper, SwiperSlide } from "swiper/react";
-import { Navigation, Pagination, Autoplay } from "swiper/modules";
+import { motion } from "framer-motion";
 import { SquareArrowUpRight } from "lucide-react";
-import "swiper/css";
-import "swiper/css/navigation";
-import "swiper/css/pagination";
-import "swiper/css/autoplay";
 import events from "../data/events.js";
 import EventSessionQuery from "./EventSessionQuery";
 import EventSubmissions from "./EventSubmissions";
+import EventHero, { EventBackButton } from "./event/EventHero";
+import EventNav from "./event/EventNav";
+import EventPageDecor from "./event/EventPageDecor";
+import SpeakerCard from "./event/SpeakerCard";
+import HighlightCard from "./event/HighlightCard";
+import TimelineSection from "./event/TimelineSection";
+import GallerySection from "./event/GallerySection";
+import OutcomeCard from "./event/OutcomeCard";
+import WinnerCard from "./event/WinnerCard";
+import ResourceCard from "./event/ResourceCard";
+import StatsCard from "./event/StatsCard";
+import {
+  buildNavSections,
+  deriveStats,
+  extractParticipantCount,
+  getCoverImage,
+  getEventType,
+  getHighlights,
+  getOutcomes,
+  getRegistrationStatus,
+  getResourceItems,
+  getWinnerDisplayMode,
+  getWinnerRankings,
+} from "../utils/eventData";
+
+function SectionDivider() {
+  return (
+    <div className="my-16 flex items-center gap-4 sm:my-20">
+      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-cyan-500/25 to-transparent" />
+      <div className="h-2 w-2 rounded-full bg-cyan-500/40 shadow-sm shadow-cyan-400" />
+      <div className="h-px flex-1 bg-gradient-to-r from-transparent via-cyan-500/25 to-transparent" />
+    </div>
+  );
+}
+
+async function handleResourceDownload(downloadUrl, title) {
+  try {
+    let url = downloadUrl;
+    const isZip = downloadUrl.slice(-3).toLowerCase() === "zip";
+    if (!isZip) {
+      const response = await fetch(downloadUrl);
+      const blob = await response.blob();
+      url = window.URL.createObjectURL(blob);
+    }
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = downloadUrl.split("/").pop() || title || "download";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    if (!isZip) window.URL.revokeObjectURL(url);
+  } catch (error) {
+    console.error("Download failed:", error);
+    alert("Failed to download. Please try again.");
+  }
+}
 
 export default function Event() {
-  function handleRegister(url) {
-    // const element = document.getElementById("embedded-form");
-    // element.scrollIntoView({ behavior: "smooth", block: "start" });
-    // window.location.href = event.register;
-    navigate(`../../${url}`);
-  }
-
   const { eventname } = useParams();
+  const navigate = useNavigate();
 
   const findEvent = () => {
-    let event = events.upcoming.find((e) => e.eventId === eventname);
-    if (!event) {
+    let found = events.upcoming.find((e) => e.eventId === eventname);
+    if (!found) {
       for (const yearEvents of Object.values(events.past)) {
-        const found = yearEvents.find((e) => e.eventId === eventname);
-        if (found) return found;
+        const match = yearEvents.find((e) => e.eventId === eventname);
+        if (match) return match;
       }
     }
-    return event;
+    return found;
   };
 
   const event = findEvent();
-  const navigate = useNavigate();
+  const isUpcoming = events.upcoming.some((e) => e.eventId === eventname);
 
   if (!event) {
     return (
-      <div className="pt-20 text-center">
-        <h2 className="text-2xl font-semibold">Event not found</h2>
+      <div className="event-page flex min-h-[60vh] flex-col items-center justify-center px-4 pt-20">
+        <h2 className="font-[Poppins] text-2xl font-semibold text-[#0f323f]">
+          Event not found
+        </h2>
         <Link
           to="/events"
-          className="text-blue-500 hover:underline mt-4 inline-block"
+          className="mt-4 text-[#1a6b84] hover:underline"
         >
           Return to Events
         </Link>
@@ -49,191 +95,272 @@ export default function Event() {
     );
   }
 
+  const coverImage = getCoverImage(event);
+  const eventType = getEventType(event);
+  const registrationStatus = getRegistrationStatus(event, isUpcoming);
+  const participantCount = extractParticipantCount(event);
+  const highlights = getHighlights(event);
+  const { items: outcomeItems, layout: outcomesLayout } = getOutcomes(event);
+  const winners = getWinnerRankings(event);
+  const winnerDisplayMode = getWinnerDisplayMode(winners);
+  const resources = getResourceItems(event);
+  const stats = deriveStats(event);
+
+  const derived = {
+    highlights,
+    outcomes: outcomeItems,
+    winners,
+    resources,
+    stats,
+  };
+  const navSections = buildNavSections(event, derived);
+
+  const topThree = winners.filter((w) => w.position <= 3 && w.type !== "category");
+  const otherWinners = winners.filter((w) => w.position > 3 && w.type !== "category");
+
+  const handleRegister = (url) => {
+    navigate(`../../${url}`);
+  };
+
   return (
-    <div className="pt-20">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="font-bold text-2xl sm:text-3xl md:text-4xl">
-            {event.name}
-          </h2>
-          <Link
-            to="/events"
-            className="p-2 hover:bg-gray-100 rounded-full transition-colors self-center"
-          >
-            <ArrowLeft size={24} className="text-gray-700" />
-          </Link>
-        </div>
-        <div className="rounded-2xl p-4 shadow-sm space-y-4 flex flex-col pb-6">
-          <div className="grid gap-2 sm:grid-cols-3 sm:gap-4">
-            <div className="p-4 rounded-xl bg-[#dadce176]">
-              <p className="text-lg font-semibold  mb-1">Date</p>
-              <p className="font-medium text-gray-700">{event.date}</p>
-            </div>
-            <div className="p-4 rounded-xl bg-[#dadce176]">
-              <p className="text-lg font-semibold  mb-1">Time</p>
-              <p className="font-medium text-gray-700">{event.timings}</p>
-            </div>
-            <div className="p-4 rounded-xl bg-[#dadce176]">
-              <p className="text-lg font-semibold  mb-1">Venue</p>
-              <p className="font-medium text-gray-700">{event.venue}</p>
-            </div>
-          </div>
-          <div>
-            <h3 className="text-lg font-semibold mb-2">About the Event</h3>
-            <p className="text-gray-700 leading-relaxed">{event.description}</p>
-          </div>
+    <div className="event-page relative min-h-screen font-[Inter] text-[#0f323f]">
+      <EventPageDecor />
 
-          {event.register && !event.isGFormEmbeddable && (
-            <div className="self-end">
-              <button
-                onClick={() => handleRegister(event.register)}
-                className="inline-block text-white bg-[#0f323fee] hover:bg-[#135168] px-2 py-3 rounded-lg w-full mx-auto text-center"
-              >
-                Register Now
-              </button>
-            </div>
-          )}
-        </div>
+      <EventHero
+        event={event}
+        coverImage={coverImage}
+        eventType={eventType}
+        registrationStatus={registrationStatus}
+        participantCount={participantCount}
+        onRegister={handleRegister}
+      />
 
-        {event.sessionQuery && <EventSessionQuery eventname={eventname} />}
+      <EventNav sections={navSections} />
 
-        {event.sessionSubmissions && <EventSubmissions />}
-
-        {event.pics?.length > 0 && (
-          <div className="my-8 relative">
-            <Swiper
-              modules={[Pagination, Navigation, Autoplay]}
-              pagination={{ clickable: true }}
-              spaceBetween={20}
-              slidesPerView={1}
-              loop={true}
-              autoplay={{
-                delay: 2000,
-                disableOnInteraction: false,
-              }}
-              navigation={{
-                nextEl: ".event-swiper-button-next",
-                prevEl: ".event-swiper-button-prev",
-              }}
-              className="event-swiper w-full md:h-[42rem] mx-auto rounded-lg overflow-hidden py-8 flex justify-center"
+      <div className="relative mx-auto max-w-6xl px-4 pb-12 pt-6 sm:px-6 sm:py-8 lg:px-8">
+        {/* About */}
+        <section id="about" className="scroll-mt-28">
+          <div className="grid gap-10 lg:grid-cols-2 lg:gap-12">
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: "-40px" }}
+              transition={{ duration: 0.5 }}
             >
-              {event.pics.map((pic, index) => (
-                <SwiperSlide key={index}>
-                  <img
-                    src={pic}
-                    alt={`${event.name} - Image ${index + 1}`}
-                    className="h-full mx-auto"
-                    draggable={false}
-                  />
-                </SwiperSlide>
-              ))}
-            </Swiper>
-            {event.pics?.length > 1 && (
-              <>
-                <div className="event-swiper-button-next swiper-button-next hidden md:flex text-black bg-white shadow-md hover:shadow-black transition-all duration-300 rounded-full right-4"></div>
-                <div className="event-swiper-button-prev swiper-button-prev hidden md:flex text-black bg-white shadow-md hover:shadow-black transition-all duration-300 rounded-full left-4"></div>
-              </>
+              <h2 className="font-[Poppins] text-2xl font-bold text-[#0f323f] sm:text-3xl">
+                About the Event
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-[#0f323f]/75 sm:text-lg">
+                {event.description}
+              </p>
+
+              {event.register && registrationStatus === "open" && !event.isGFormEmbeddable && (
+                <button
+                  type="button"
+                  onClick={() => handleRegister(event.register)}
+                  className="mt-6 rounded-2xl bg-[#0f323f] px-6 py-3 font-[Poppins] text-sm font-semibold text-white shadow-lg transition-all hover:bg-[#135168] hover:shadow-xl active:scale-[0.98]"
+                >
+                  Register Now
+                </button>
+              )}
+            </motion.div>
+
+            {event.speakers?.length > 0 && (
+              <div className="space-y-4">
+                <h3 className="font-[Poppins] text-lg font-semibold text-[#0f323f]">
+                  Speakers & Organizers
+                </h3>
+                {event.speakers.map((speaker, i) => (
+                  <SpeakerCard key={speaker.name || i} speaker={speaker} index={i} />
+                ))}
+              </div>
             )}
           </div>
-        )}
+        </section>
 
-        {event.winners && (
-          <div className="my-10">
-            <h3 className="font-semibold text-2xl">Winners:</h3>
-            <p
-              className="text-base sm:text-lg overflow-x-scroll sm:overflow-x-hidden"
-              style={{ whiteSpace: "pre-wrap" }}
-              dangerouslySetInnerHTML={{ __html: event.winners }}
-            ></p>
+        {event.sessionQuery && (
+          <div className="mt-10">
+            <EventSessionQuery eventname={eventname} />
           </div>
         )}
 
-        {event.outcome && (
-          <div className="my-10">
-            <h3 className="font-semibold text-2xl"> Outcome:</h3>
-            <p
-              className="text-base sm:text-lg "
-              style={{ whiteSpace: "pre-wrap" }}
-              dangerouslySetInnerHTML={{ __html: event.outcome }}
-            ></p>
+        {event.sessionSubmissions && (
+          <div className="mt-10">
+            <EventSubmissions />
           </div>
         )}
 
-        {event.register && (
-          <div className="my-8 text-center">
-            {event?.isGFormEmbeddable ? (
-              <div className="space-y-4" id="embedded-form">
-                <h3 className="text-3xl font-semibold">
+        {/* Highlights */}
+        {highlights.length > 0 && (
+          <>
+            <SectionDivider />
+            <section id="highlights" className="scroll-mt-28">
+              <div className="mb-8">
+                <h2 className="font-[Poppins] text-2xl font-bold text-[#0f323f] sm:text-3xl">
+                  Event Highlights
+                </h2>
+                <p className="mt-2 text-[#0f323f]/65">
+                  Key themes, technologies, and experiences from this event.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {highlights.map((highlight, i) => (
+                  <HighlightCard key={highlight.title || i} highlight={highlight} index={i} />
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* Timeline */}
+        {event.timeline?.length > 0 && (
+          <>
+            <SectionDivider />
+            <TimelineSection timeline={event.timeline} />
+          </>
+        )}
+
+        {/* Gallery */}
+        {event.pics?.length > 0 && (
+          <>
+            <SectionDivider />
+            <GallerySection pics={event.pics} eventName={event.name} />
+          </>
+        )}
+
+        {/* Outcomes */}
+        {outcomeItems.length > 0 && (
+          <>
+            <SectionDivider />
+            <section id="outcomes" className="scroll-mt-28">
+              <div className="mb-8">
+                <h2 className="font-[Poppins] text-2xl font-bold text-[#0f323f] sm:text-3xl">
+                  Outcomes
+                </h2>
+                <p className="mt-2 text-[#0f323f]/65">
+                  What participants gained and achieved through this event.
+                </p>
+              </div>
+
+              {outcomesLayout === "prose" ? (
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: "-40px" }}
+                  transition={{ duration: 0.5 }}
+                  className="max-w-4xl rounded-2xl border border-white/50 bg-white/80 p-6 shadow-lg backdrop-blur-md sm:p-8"
+                >
+                  <p className="text-base leading-relaxed text-[#0f323f]/80 sm:text-lg whitespace-pre-line">
+                    {outcomeItems[0].description}
+                  </p>
+                </motion.div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {outcomeItems.map((outcome, i) => (
+                    <OutcomeCard key={outcome.title || i} outcome={outcome} index={i} />
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+
+        {/* Winners */}
+        {winners.length > 0 && (
+          <>
+            <SectionDivider />
+            <section id="winners" className="scroll-mt-28">
+              <div className="mb-8">
+                <h2 className="font-[Poppins] text-2xl font-bold text-[#0f323f] sm:text-3xl">
+                  {winnerDisplayMode === "category-grid"
+                ? "Category Winners"
+                : "Competition Results"}
+            </h2>
+            <p className="mt-2 text-[#0f323f]/65">
+              {winnerDisplayMode === "category-grid"
+                ? "Winning teams across each track and category."
+                : "Celebrating the top performers and award winners."}
+            </p>
+          </div>
+
+          <WinnerCard winners={winners} variant={winnerDisplayMode} />
+        </section>
+      </>
+    )}
+
+        {/* Resources */}
+        {resources.length > 0 && (
+          <>
+            <SectionDivider />
+            <section id="resources" className="scroll-mt-28">
+              <div className="mb-8">
+                <h2 className="font-[Poppins] text-2xl font-bold text-[#0f323f] sm:text-3xl">
+                  Resources
+                </h2>
+                <p className="mt-2 text-[#0f323f]/65">
+                  Workshop materials, guides, and downloadable content.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {resources.map((resource, i) => (
+                  <ResourceCard
+                    key={resource.title || i}
+                    resource={resource}
+                    index={i}
+                    onDownload={handleResourceDownload}
+                  />
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* Stats */}
+        {stats.length > 0 && (
+          <>
+            <SectionDivider />
+            <section id="stats" className="scroll-mt-28">
+              <div className="mb-8">
+                <h2 className="font-[Poppins] text-2xl font-bold text-[#0f323f] sm:text-3xl">
+                  Event Statistics
+                </h2>
+                <p className="mt-2 text-[#0f323f]/65">
+                  Key numbers that capture the scale and impact of this event.
+                </p>
+              </div>
+              <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+                {stats.map((stat, i) => (
+                  <StatsCard key={stat.label || i} stat={stat} index={i} />
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* Embedded registration form */}
+        {event.register && event.isGFormEmbeddable && (
+          <>
+            <SectionDivider />
+            <section id="register" className="scroll-mt-28">
+              <div className="rounded-2xl border border-white/40 bg-white/70 p-6 shadow-lg backdrop-blur-md sm:p-8">
+                <h3 className="font-[Poppins] text-2xl font-semibold text-[#0f323f]">
                   Fill out the form
-                  <span>
-                    <a href={event.register} target="_blank">
-                      <SquareArrowUpRight className="inline-block mx-3" />
-                    </a>
-                  </span>
+                  <a href={event.register} target="_blank" rel="noopener noreferrer">
+                    <SquareArrowUpRight className="ml-2 inline-block text-[#1a6b84]" size={22} />
+                  </a>
                 </h3>
-                <div className="flex justify-end"></div>
-                <div className="relative w-full pt-[150%]">
+                <div className="relative mt-6 w-full pt-[150%]">
                   <iframe
                     src={event.register}
-                    className="absolute top-0 left-0 w-full h-full border-0"
+                    className="absolute top-0 left-0 h-full w-full rounded-xl border-0"
                     allowFullScreen
                     loading="lazy"
                     title="Registration Form"
                   />
                 </div>
               </div>
-            ) : (
-              <></>
-            )}
-          </div>
-        )}
-
-        {event.externalDownloads && (
-          <div className="my-8">
-            <h3 className="font-semibold text-2xl mb-6">Workshop Material</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {Object.entries(event.externalDownloads).map(
-                ([title, downloadUrl], index) => (
-                  <div
-                    key={index}
-                    className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
-                  >
-                    <h4 className="font-medium text-lg mb-3">{title}</h4>
-                    <button
-                      onClick={async () => {
-                        try {
-                          let url = downloadUrl;
-                          const isZip =
-                            downloadUrl.slice(-3).toLowerCase() === "zip";
-                          if (!isZip) {
-                            const response = await fetch(downloadUrl);
-                            const blob = await response.blob();
-                            url = window.URL.createObjectURL(blob);
-                          }
-                          const a = document.createElement("a");
-                          a.href = url;
-                          a.download =
-                            downloadUrl.split("/").pop() || "download";
-                          document.body.appendChild(a);
-                          a.click();
-                          document.body.removeChild(a);
-
-                          if (!isZip) window.URL.revokeObjectURL(url);
-                        } catch (error) {
-                          console.error("Download failed:", error);
-                          alert("Failed to download. Please try again.");
-                        }
-                      }}
-                      className="inline-flex items-center gap-2 bg-[#0f323f] text-white px-4 py-2 rounded-md hover:bg-[#174454] transition-colors"
-                    >
-                      <Download size={16} />
-                      Download Now
-                    </button>
-                  </div>
-                ),
-              )}
-            </div>
-          </div>
+            </section>
+          </>
         )}
       </div>
     </div>
